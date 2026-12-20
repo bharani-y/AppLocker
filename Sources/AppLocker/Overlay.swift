@@ -157,9 +157,11 @@ struct LockOverlayView: View {
 
             VStack(spacing: 12) {
                 if manager.hasPassword {
-                    SecureFieldRepresentable(text: $state.password) {
+                    SecureFieldRepresentable(text: $state.password, onSubmit: {
                         unlockWithPassword()
-                    }
+                    }, onCancel: {
+                        manager.dismissPrompt()
+                    })
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)
                 }
@@ -259,6 +261,7 @@ final class OverlayWindow: NSWindow {
 struct SecureFieldRepresentable: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
+    var onCancel: () -> Void
 
     func makeNSView(context: Context) -> NSSecureTextField {
         // Real AppKit field: SwiftUI's SecureField in a borderless overlay
@@ -297,6 +300,12 @@ struct SecureFieldRepresentable: NSViewRepresentable {
                      doCommandBy commandSelector: Selector) -> Bool {
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
                 parent.onSubmit()
+                return true
+            }
+            // Esc in a text field means cancelOperation: — claim it for
+            // closing the overlay instead of cancelling the edit.
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                parent.onCancel()
                 return true
             }
             return false
