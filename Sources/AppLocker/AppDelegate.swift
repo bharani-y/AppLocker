@@ -59,6 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                               styleMask: [.titled, .closable, .resizable, .miniaturizable],
                               backing: .buffered, defer: false)
         window.title = "AppLocker"
+        // Code-created windows are released on close by default; we reuse
+        // this one on every reopen, so keep it alive.
+        window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 640, height: 500)
         window.center()
         window.contentViewController = NSHostingController(
@@ -68,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showMainWindow() {
         guard let window = mainWindow else { return }
+        // Every opening re-locks the settings window; ContentView shows
+        // its lock screen until verified (a no-op before a password is set).
+        manager.mainWindowVerified = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -83,13 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let lock = NSMenuItem(title: "Lock All Now", action: #selector(lockAllNow),
                               keyEquivalent: "")
         lock.target = self
-        let quit = NSMenuItem(title: "Quit AppLocker", action: #selector(quitApp),
-                              keyEquivalent: "")
-        quit.target = self
         menu.addItem(open)
         menu.addItem(lock)
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(quit)
         item.menu = menu
         item.isVisible = manager.showMenuBarIcon
         statusItem = item
@@ -98,6 +99,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openMain() { showMainWindow() }
 
     @objc private func lockAllNow() { manager.lockAll(showPrompt: true) }
-
-    @objc private func quitApp() { NSApp.terminate(nil) }
 }

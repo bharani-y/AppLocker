@@ -9,6 +9,8 @@ final class ContentState: ObservableObject {
     @Published var newPassword = ""
     @Published var confirmPassword = ""
     @Published var pwMessage: (text: String, ok: Bool)?
+    @Published var mainPassword = ""
+    @Published var mainError: String?
 }
 
 struct ContentView: View {
@@ -16,26 +18,104 @@ struct ContentView: View {
     @ObservedObject private var state = ContentState()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                if !manager.hasPassword {
-                    Label("Set an AppLocker password below (or use Touch ID) so locked apps can be unlocked.",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+        Group {
+            if manager.hasPassword, !manager.mainWindowVerified {
+                mainLockView
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        header
+                        if !manager.hasPassword {
+                            Label("Set an AppLocker password below (or use Touch ID) so locked apps can be unlocked.",
+                                  systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                        lockedAppsSection
+                        settingsSection
+                        securitySection
+                        Text("Note: a locked app may flash for a split second when it launches — macOS doesn't let normal apps intercept a launch earlier than this. The app is hidden immediately and this unlock screen covers the display until you authenticate or cancel.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                lockedAppsSection
-                settingsSection
-                securitySection
-                Text("Note: a locked app may flash for a split second when it launches — macOS doesn't let normal apps intercept a launch earlier than this. The app is hidden immediately and this unlock screen covers the display until you authenticate or cancel.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { manager.refreshTouchID() }
+    }
+
+    private var mainLockView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 40))
+            Text("AppLocker is locked").font(.title2.bold())
+            Text("Verify to open AppLocker settings.")
+                .foregroundStyle(.secondary)
+            SecureField("AppLocker password", text: $state.mainPassword)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 260)
+                .onSubmit(unlockMainWithPassword)
+            if let error = state.mainError {
+                Text(error).foregroundStyle(.red).font(.caption)
+            }
+            HStack {
+                if manager.touchIDAvailable {
+                    Button("Use Touch ID", action: unlockMainWithTouchID)
+                }
+                Button("Unlock", action: unlockMainWithPassword)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(state.mainPassword.isEmpty)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+        .onAppear {
+            manager.refreshTouchID()
+            guard manager.touchIDAvailable else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if manager.hasPassword, !manager.mainWindowVerified {
+                    unlockMainWithTouchID()
+                }
+            }
+        }
+    }
+
+    private func unlockMainWithPassword() {
+        if manager.verify(password: state.mainPassword) {
+            state.mainPassword = ""
+            state.mainError = nil
+            manager.mainWindowVerified = true
+        } else {
+            state.mainError = "Incorrect password."
+            state.mainPassword = ""
+        }
+    }
+
+    private func unlockMainWithTouchID() {
+        manager.authenticateTouchID { ok, message in
+            if ok {
+                manager.mainWindowVerified = true
+                state.mainError = nil
+                activateMainWindow()
+            } else if let message {
+                state.mainError = message
+                activateMainWindow()
+            }
+        }
+    }
+
+    /// The system Touch ID prompt steals activation while it's up and
+    /// macOS hands it back to the previous app when it dismisses;
+    /// bring AppLocker to the front again once that has settled.
+    private func activateMainWindow() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            NSApp.activate(ignoringOtherApps: true)
+            let window = NSApp.keyWindow
+                ?? NSApp.windows.first { $0.styleMask.contains(.titled) }
+            window?.makeKeyAndOrderFront(nil)
+        }
     }
 
     private var header: some View {
@@ -126,7 +206,7 @@ struct ContentView: View {
                 }
                 Toggle("Lock all apps when the screen locks or the Mac sleeps",
                        isOn: $manager.lockOnScreenLock)
-                Text("Press Control-Command-L anywhere to lock all apps.")
+                Text("Press Command-Shift-L anywhere to lock all apps.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Show AppLocker icon in the menu bar",
@@ -204,6 +284,9 @@ struct ContentView: View {
             state.pwMessage = ("Current password is wrong.", false); return
         }
         manager.setPassword(state.newPassword)
+        // Setting the first password flips hasPassword, which would
+        // otherwise swap this window to the lock screen mid-edit.
+        manager.mainWindowVerified = true
         state.currentPassword = ""; state.newPassword = ""; state.confirmPassword = ""
         state.pwMessage = ("Password saved.", true)
     }

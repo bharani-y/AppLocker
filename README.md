@@ -35,9 +35,9 @@
   - Re-lock an app after you switch away from it (immediately, or after 1–120 minutes).
   - Lock everything after the whole system sits idle (1–120 minutes).
   - Lock everything when the screen locks or the Mac sleeps.
-- ⌨️ **Global shortcut** — `Ctrl+⌃⌘L` locks all apps from anywhere; if you're inside a locked app at the time, its unlock overlay appears.
+- ⌨️ **Global shortcut** — `⌘⇧L` locks all apps from anywhere; if you're inside a locked app at the time, its unlock overlay appears.
 - 🍎 **Menu-bar only, optionally invisible**
-  - No Dock icon and no Cmd+Tab entry. The shield menu offers Open AppLocker, Lock All Now, and Quit.
+  - No Dock icon and no Cmd+Tab entry. The shield menu offers Open AppLocker and Lock All Now.
   - An optional setting hides the menu-bar icon completely — reopen AppLocker from Finder whenever you need it (a **Quit** button also lives in the main window).
 - 🔐 **Password management built in** — set your password on first run and change it anytime (current password required, with confirmation). Only a salted SHA-256 hash is stored, on your Mac.
 - 🚫 **No special permissions** — locking, the overlay, and the global shortcut work without Accessibility or Screen Recording grants.
@@ -80,10 +80,11 @@
 ## Everyday use
 
 - **Opening a locked app** (from Dock, Launchpad, Finder, Spotlight, or Cmd+Tab) hides it immediately and shows the unlock overlay.
+- **Opening AppLocker itself** also asks for Touch ID or your password once you've set one up — the settings window stays behind the lock screen until you verify.
 - **Touch ID** is requested automatically. Authenticate with your finger, or cancel and type your password, then press `Enter` or click **Unlock**.
 - **Close** / `Esc` dismisses the overlay and keeps the app hidden and locked.
-- **`Ctrl+⌃⌘L`** locks all apps instantly, from any app.
-- The **menu-bar shield menu** can reopen the main window, lock everything now, or quit AppLocker.
+- **`⌘⇧L`** locks all apps instantly, from any app.
+- The **menu-bar shield menu** can reopen the main window or lock everything now.
 
 ### Good to know
 
@@ -167,7 +168,7 @@ defaults delete com.personal.applocker
 Open `AppLocker.app` from Finder or `/Applications` — the main window appears. Re-enable **Show AppLocker icon in the menu bar** there.
 
 **The shortcut doesn't work.**
-Another app may already own `Ctrl+⌃⌘L` (the first app to register a system hotkey keeps it). Check shortcuts in the conflicting app, or quit it and relaunch AppLocker.
+Another app may already own `⌘⇧L` (the first app to register a system hotkey keeps it). Check shortcuts in the conflicting app, or quit it and relaunch AppLocker.
 
 ## Privacy
 

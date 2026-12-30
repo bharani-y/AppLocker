@@ -33,6 +33,9 @@ final class LockManager: ObservableObject {
         didSet { onPromptChange?(promptApp) }
     }
     @Published private(set) var hasPassword = false
+    /// True only while the settings window is past its lock screen.
+    /// Reset on every opening; ignored until a password is set.
+    @Published var mainWindowVerified = false
     @Published private(set) var touchIDAvailable = false
 
     @Published var autoRelockEnabled: Bool {
@@ -170,7 +173,7 @@ final class LockManager: ObservableObject {
         promptApp = nil
     }
 
-    /// Ctrl+⌃⌘L: lock every app immediately.
+    /// ⌘⇧L: lock every app immediately.
     func handleLockAllShortcut() {
         lockAll(showPrompt: true)
     }
@@ -188,10 +191,10 @@ final class LockManager: ObservableObject {
             return
         }
         var hotKeyID = EventHotKeyID(signature: OSType(0x414C434B), id: 1) // 'ALCK'
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_L), UInt32(cmdKey | controlKey),
+        let status = RegisterEventHotKey(UInt32(kVK_ANSI_L), UInt32(cmdKey | shiftKey),
                                          hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
         if status != noErr {
-            NSLog("AppLocker: Ctrl-Command-L registration failed (%d)", status)
+            NSLog("AppLocker: Command-Shift-L registration failed (%d)", status)
         }
     }
 
@@ -355,7 +358,7 @@ final class LockManager: ObservableObject {
             return
         }
         ctx.localizedFallbackTitle = "Use Password"
-        let name = promptApp?.name ?? "the app"
+        let name = promptApp?.name ?? "AppLocker"
         // Retain the context until the reply fires: releasing it early
         // makes the Touch ID prompt flash and disappear.
         activeAuthContext = ctx
